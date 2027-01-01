@@ -11,18 +11,18 @@ dhcp_optionreader::dhcp_optionreader(uint8_t* data, int len) {
 }
 
 std::optional<dhcp_option> dhcp_optionreader::read() {
-    dhcp_option option;
+    dhcp_option option = {};
 
-    int offset = m_off;
-
-    int len = nextlen();
-    if (len == 0)
+    if (nextlen() == 0)
         return {};
 
-    option.type = m_data[offset + 0];
-    option.len  = m_data[offset + 1];
+    option.type = m_data[m_off + 0];
+    option.len  = m_data[m_off + 1];
 
-    memcpy(&option.data, &m_data[offset + 2], std::min<int>(len, sizeof(option.data)));
+    int copy_len = std::min<int>(option.len, sizeof(option.data));
+    memcpy(option.data, &m_data[m_off + 2], copy_len);
+
+    m_off += m_data[m_off + 1] + 2;
     return option;
 }
 
@@ -33,11 +33,22 @@ int dhcp_optionreader::nextlen() {
             m_off++;
             break;
         case 255:
+            m_off = m_len;
             return 0;
-        default:
+        default: {
+            if (m_off + 1 >= m_len) {
+                m_off = m_len;
+                return 0;
+            }
+
             int len = m_data[m_off + 1] + 2;
-            m_off += len;
+            if (m_off + len > m_len) {
+                m_off = m_len;
+                return 0;
+            }
+
             return len;
+        }
         }
     }
 

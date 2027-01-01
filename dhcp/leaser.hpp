@@ -3,12 +3,14 @@
 #include "net.hpp"
 
 #include <cstdio>
+#include <ctime>
 #include <optional>
+#include <string>
 #include <vector>
 
 class DHCPLeaser {
     public:
-    DHCPLeaser(const char* statics_path, const char* leases_path = "dhcpleases");
+    DHCPLeaser(const char* statics_path, const char* leases_path = "leases");
 
     void print_leases(FILE* file);
 
@@ -28,8 +30,8 @@ class DHCPLeaser {
         time_t expire_at;
     };
 
-    char* m_statics_path;
-    char* m_leases_path;
+    std::string m_statics_path;
+    std::string m_leases_path;
 
     std::vector<addr_lease> m_statics;
     std::vector<addr_lease> m_leases;

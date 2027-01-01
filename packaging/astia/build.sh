@@ -104,7 +104,7 @@ rm -rf "$objects" "$build/anathe"
 mkdir -p "$objects"
 
 sources=$(find "$root" \
-    \( -name .git -o -name build -o -name bin \) -prune -o \
+    \( -name .git -o -name build -o -name bin -o -name tests \) -prune -o \
     -type f -name '*.cpp' -print | sort)
 if [ -z "$sources" ]; then
     echo "anathe: no C++ sources found under $root" >&2

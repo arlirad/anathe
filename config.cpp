@@ -1,6 +1,7 @@
 #include "config.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cstring>
 #include <fstream>
 #include <iostream>
@@ -8,8 +9,11 @@
 
 void Config::read(const char* path) {
     auto parse_ipv4 = [](const char* str) {
-        struct sockaddr_in sa;
-        inet_pton(AF_INET, str, &sa.sin_addr);
+        struct sockaddr_in sa = {};
+        if (inet_pton(AF_INET, str, &sa.sin_addr) != 1) {
+            fprintf(stderr, "config: invalid IPv4 address: %s\n", str);
+            return ipv4_addr(0, 0, 0, 0);
+        }
 
         return ipv4_addr(ntohl(sa.sin_addr.s_addr));
     };
@@ -25,16 +29,16 @@ void Config::read(const char* path) {
     std::string line;
     while (std::getline(file, line)) {
         // Gotta check if the line is whitespace
-        if (std::all_of(line.begin(), line.end(), isspace))
+        if (std::all_of(line.begin(), line.end(), [](unsigned char c) { return std::isspace(c); }))
             continue;
 
         std::istringstream line_str(line);
 
-        char key[64];
-        char value[256];
+        char key[64]    = {};
+        char value[256] = {};
 
-        line_str >> key;
-        line_str >> value;
+        if (!(line_str >> key >> value))
+            continue;
 
         if (strcmp(key, "router") == 0) {
             router_addr = parse_ipv4(value);
@@ -46,10 +50,7 @@ void Config::read(const char* path) {
             next_addr = parse_ipv4(value);
         }
         else if (strcmp(key, "dnssuffix") == 0) {
-            int len    = strlen(value);
-            dns_suffix = new char[len + 1];
-
-            strncpy(dns_suffix, value, len + 1);
+            dns_suffix = value;
         }
         else if (strcmp(key, "dnsserver") == 0) {
             dns_servers.push_back(parse_ipv4(value));
@@ -67,16 +68,10 @@ void Config::read(const char* path) {
             ntp_servers.push_back(parse_ipv4(value));
         }
         else if (strcmp(key, "boothostname") == 0) {
-            int len       = strlen(value);
-            boot_hostname = new char[len + 1];
-
-            strncpy(boot_hostname, value, len + 1);
+            boot_hostname = value;
         }
         else if (strcmp(key, "bootfilename") == 0) {
-            int len       = strlen(value);
-            boot_filename = new char[len + 1];
-
-            strncpy(boot_filename, value, len + 1);
+            boot_filename = value;
         }
         else {
             fprintf(stderr, "config: Unknown option: %s - %s\n", key, value);
