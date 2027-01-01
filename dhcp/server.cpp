@@ -47,10 +47,15 @@ std::optional<dhcp_request> DHCPServer::recv() {
     socklen_t addr_len = sizeof(cln_addr);
 
     while (true) {
+        addr_len = sizeof(cln_addr);
+
         int len =
             recvfrom(m_sock, (char*) buffer, sizeof(buffer), 0, (sockaddr*) &cln_addr, &addr_len);
-        if (len == 0)
+        if (len <= 0)
             break;
+
+        if (len < static_cast<int>(sizeof(dhcp_packet)))
+            continue;
 
         auto* packet = (dhcp_packet*) buffer;
         if (packet->msg_type != BOOT_REQUEST)
@@ -223,13 +228,13 @@ void DHCPServer::read_options(dhcp_request& request, dhcp_optionreader& reader) 
         case 55: {
             printf("Option: (55) Parameter Request List\n");
 
-            memcpy(request.options, option->data, option->len);
+            size_t length = std::min<size_t>(option->len, sizeof(request.options));
+            memcpy(request.options, option->data, length);
         } break;
         case 12: {
-            char buffer[128];
-
-            strncpy(request.hostname, (const char*) option->data,
-                    std::min((size_t) option->len, sizeof(buffer)));
+            size_t length = std::min<size_t>(option->len, sizeof(request.hostname) - 1);
+            memcpy(request.hostname, option->data, length);
+            request.hostname[length] = '\0';
 
             printf("Option: (12) Hostname\n");
             printf("  Hostname: %s\n", request.hostname);

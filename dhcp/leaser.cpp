@@ -1,19 +1,13 @@
 #include "leaser.hpp"
 
-#include <chrono>
 #include <cstring>
 #include <fstream>
 #include <iostream>
 #include <sstream>
 #include <string>
 
-DHCPLeaser::DHCPLeaser(const char* statics_path, const char* leases_path) {
-    m_statics_path = new char[strlen(statics_path) + 1];
-    strcpy(m_statics_path, statics_path);
-
-    m_leases_path = new char[strlen(leases_path) + 1];
-    strcpy(m_leases_path, leases_path);
-
+DHCPLeaser::DHCPLeaser(const char* statics_path, const char* leases_path)
+    : m_statics_path(statics_path), m_leases_path(leases_path) {
     read_statics();
     read_leases();
 
@@ -54,8 +48,6 @@ ipv4_addr DHCPLeaser::get(mac_addr mac) {
 ipv4_addr DHCPLeaser::get_new(ipv4_addr start, ipv4_addr end) {
     for (uint32_t i = (uint32_t) start; i < (uint32_t) end; i++) {
         auto addr = ipv4_addr(i);
-
-        printf("%i.%i.%i.%i\n", addr[0], addr[1], addr[2], addr[3]);
 
         if (!ownerof(addr))
             return addr;
@@ -137,43 +129,38 @@ void DHCPLeaser::read_statics() {
     // TODO: Make this actually only read if the file was modified
 
     auto read_mac = [](std::istringstream& stream) {
-        uint8_t bytes[6];
+        uint8_t bytes[6] = {};
 
         for (int i = 0; i < sizeof(bytes); i++) {
-            int v;
+            int v = 0;
 
-            stream >> std::hex >> v;
-            stream.get();
+            if (!(stream >> std::hex >> v) || v < 0 || v > 0xff)
+                return mac_addr(0x00, 0x00, 0x00, 0x00, 0x00, 0x00);
 
             bytes[i] = v;
-
-            if (i != sizeof(bytes) - 1 && stream.eof())
-                return mac_addr(0x00, 0x00, 0x00, 0x00, 0x00, 0x00);
+            stream.get();
         }
 
         return mac_addr(bytes);
     };
 
     auto read_ipv4 = [](std::istringstream& stream) {
-        uint8_t bytes[4];
+        uint8_t bytes[4] = {};
 
         for (int i = 0; i < sizeof(bytes); i++) {
-            int v;
+            int v = 0;
 
-            stream >> std::dec >> v;
-            stream.get();
+            if (!(stream >> std::dec >> v) || v < 0 || v > 0xff)
+                return ipv4_addr(0, 0, 0, 0);
 
             bytes[i] = v;
-
-            if (i != sizeof(bytes) - 1 && stream.eof())
-                return ipv4_addr(0, 0, 0, 0);
+            stream.get();
         }
 
         return ipv4_addr(bytes);
     };
 
-    std::ifstream file;
-    file.open(m_statics_path);
+    std::ifstream file(m_statics_path);
 
     m_statics.clear();
 
@@ -191,29 +178,32 @@ void DHCPLeaser::read_statics() {
 
         m_statics.push_back(static_lease);
     }
-
-    file.close();
 }
 
 void DHCPLeaser::read_leases() {
-    std::ifstream file;
+    std::ifstream file(m_leases_path, std::ios::binary);
 
-    file.open(m_leases_path);
     m_leases.clear();
 
+    if (!file.is_open())
+        return;
+
     file.seekg(0, std::ios::end);
-    int count = file.tellg() / sizeof(addr_lease);
+    std::streamoff length = file.tellg();
+    if (length <= 0)
+        return;
 
     file.seekg(0, std::ios::beg);
+    int count = static_cast<int>(length / static_cast<std::streamoff>(sizeof(addr_lease)));
 
     for (int i = 0; i < count; i++) {
-        addr_lease lease;
+        addr_lease lease = {};
 
-        file.read((char*) &lease, sizeof(lease));
+        if (!file.read(reinterpret_cast<char*>(&lease), sizeof(lease)))
+            break;
+
         m_leases.push_back(lease);
     }
-
-    file.close();
 }
 
 void DHCPLeaser::update_leases() {
@@ -234,12 +224,15 @@ void DHCPLeaser::update_leases() {
 }
 
 void DHCPLeaser::save_leases() {
-    std::ofstream file;
+    std::ofstream file(m_leases_path, std::ios::binary | std::ios::trunc);
 
-    file.open(m_leases_path);
+    if (!file.is_open()) {
+        fprintf(stderr, "leaser: failed to open %s for writing\n", m_leases_path.c_str());
+        return;
+    }
 
     for (auto& lease : m_leases)
-        file.write((char*) &lease, sizeof(lease));
+        file.write(reinterpret_cast<const char*>(&lease), sizeof(lease));
 
     file.close();
 }
