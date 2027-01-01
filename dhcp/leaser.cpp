@@ -87,7 +87,7 @@ void DHCPLeaser::release(mac_addr mac, ipv4_addr ipv4) {
     for (int i = 0; i < m_leases.size(); i++) {
         auto lease = m_leases[i];
 
-        if ((lease.mac == mac) && (lease.ipv4 = ipv4)) {
+        if ((lease.mac == mac) && (lease.ipv4 == ipv4)) {
             m_leases.erase(m_leases.begin() + i);
             save_leases();
             return;
