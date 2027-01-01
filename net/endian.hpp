@@ -5,14 +5,14 @@
 #undef BIG_ENDIAN
 #undef LITTLE_ENDIAN
 
-#define BIG_ENDIAN       \
-    (!(union {           \
-          uint16_t boi;  \
-          uint8_t  test; \
-      }){.boi = 1}       \
-          .test)
-
-#define LITTLE_ENDIAN (!BIG_ENDIAN)
+#if defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && \
+    __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+#define BIG_ENDIAN 1
+#define LITTLE_ENDIAN 0
+#else
+#define BIG_ENDIAN 0
+#define LITTLE_ENDIAN 1
+#endif
 
 inline int16_t bswap(int16_t x) {
     return ((x & 0xFF00) >> 8) | (x << 8);
